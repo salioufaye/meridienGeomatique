@@ -1,0 +1,1413 @@
+ <!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Méridien Géomatique</title>
+<style>
+    body {
+        margin: 0;
+        font-family: "Inter", Arial, sans-serif;
+        background: #f7f7f7;
+        color: #222;
+        display: flex;
+    }
+    /* Barre latérale */
+    .sidebar {
+        width: 260px;
+        /* Fond vert dégradé pour la barre de menu */
+        background: #0111FF;
+        color: #fff;
+        /* réduire le padding supérieur pour remonter les éléments du menu */
+        padding: 6px 20px;
+        height: 100vh;
+        position: fixed;
+        display: flex;
+        flex-direction: column;
+        /* align items to top so everything stacks from the top */
+        justify-content: flex-start;
+        transition: width 0.3s ease, padding 0.3s ease;
+        box-sizing: border-box;
+    }
+
+    /* Footer de la sidebar : coller en bas et mettre en minuscules */
+    .sidebar-footer {
+        margin-top: auto; /* pousse le footer en bas */
+        font-size: 12px;
+        text-transform: lowercase;
+        opacity: 0.9;
+        padding-top: 12px;
+        color: #e6f7ee;
+    }
+
+    .sidebar-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    /* Search box appearance (larger) */
+    .search-box {
+        display: block;
+        width: 100%;
+        padding: 16px 18px;
+        font-size: 18px;
+        border-radius: 12px;
+        border: none;
+        box-sizing: border-box;
+        background: #ffffff;
+        color: #111;
+        box-shadow: 0 12px 30px rgba(0,0,0,0.14);
+        margin: 12px 0 18px;
+    }
+
+    .search-box::placeholder {
+        color: rgba(17,17,17,0.32); /* plus transparent */
+        font-size: 14px; /* plus petit */
+    }
+    /* cross-browser placeholder selectors */
+    .search-box::-webkit-input-placeholder { color: rgba(17,17,17,0.32); font-size:14px; }
+    .search-box::-moz-placeholder { color: rgba(17,17,17,0.32); font-size:14px; }
+    .search-box:-ms-input-placeholder { color: rgba(17,17,17,0.32); font-size:14px; }
+    .search-box:-moz-placeholder { color: rgba(17,17,17,0.32); font-size:14px; }
+
+    .toggle-sidebar {
+        position: absolute;
+        /* placer le bouton au centre vertical, sur le bord droit de la sidebar */
+        right: -18px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        border: none;
+        background: #fff;
+        color: #0b6b3a;
+        font-weight: 700;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+    }
+
+    /* Ajustement lorsque la sidebar est réduite : garder le bouton aligné au bord droit */
+    .sidebar.collapsed .toggle-sidebar {
+        right: -18px;
+    }
+
+    /* Petit écran : rapprocher le bouton (évite débordement hors écran) */
+    @media (max-width: 640px) {
+        .toggle-sidebar {
+            right: 8px;
+        }
+    }
+
+    .sidebar h1 {
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        margin-bottom: 20px;
+    }
+
+    .coords {
+        font-size: 14px;
+        opacity: 0.7;
+        margin-bottom: 20px;
+    }
+
+    /* .menu-title removed — header text not shown */
+
+    .menu a {
+        display: block;
+        color: #fff;
+        text-decoration: none;
+            padding: 10px 12px;
+            font-size: 18px;
+            line-height: 1.2;
+            font-weight: 400;
+            opacity: 0.95;
+            border-radius: 8px;
+            transition: background 180ms ease, transform 120ms ease, padding-left 140ms ease;
+    }
+
+        .menu a:hover {
+            background: rgba(255,255,255,0.08);
+            transform: translateX(4px);
+            padding-left: 18px;
+            opacity: 1;
+        }
+
+    /* Contenu principal */
+    .hero-banner {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 30vh;
+        background-image: url('https://www.esri.ca/is/image/esri/geo-ai-banner-edit:215w?wid=2000');
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        filter: saturate(1.1) contrast(1.05);
+        z-index: -1;
+    }
+
+    .hero-banner::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(17,17,17,0.25), rgba(17,17,17,0.65));
+    }
+
+    /* Logo sur la bannière */
+    #siteLogo {
+        position: fixed;
+        top: 8px;
+        left: calc(260px + 18px);
+        height: 120px; /* agrandi pour ressembler à l'exemple */
+        width: auto;
+        z-index: 6;
+        pointer-events: none;
+        filter: drop-shadow(0 18px 36px rgba(0,0,0,0.18));
+    }
+
+    /* Ajustement lorsque la sidebar est réduite */
+    .sidebar.collapsed ~ #siteLogo {
+        left: calc(90px + 18px);
+        height: 96px;
+    }
+
+    @media (max-width: 1200px) {
+        #siteLogo {
+            height: 100px;
+            left: calc(200px + 12px);
+        }
+    }
+
+    @media (max-width: 900px) {
+        #siteLogo {
+            height: 72px;
+            left: 18px;
+            top: 10px;
+        }
+    }
+
+    .banner-text {
+        display: none;
+    }
+
+    .contact-banner {
+        display: none;
+        position: absolute;
+        top: 20px;
+        left: 260px;
+        right: 40px;
+        z-index: 5;
+        color: #fff;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 24px 26px;
+        pointer-events: none;
+        background: rgba(0, 0, 0, 0.18);
+        backdrop-filter: blur(10px);
+        border-radius: 20px;
+        box-shadow: 0 22px 42px rgba(0, 0, 0, 0.18);
+        transition: opacity 0.28s ease, transform 0.28s ease;
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .contact-banner.active {
+        display: flex;
+    }
+
+    .contact-banner.hidden {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    .contact-banner h1,
+    .contact-banner p {
+        margin: 0;
+        font-size: clamp(28px, 3vw, 40px);
+        line-height: 1.05;
+        letter-spacing: 0.02em;
+        text-shadow: 0 10px 24px rgba(0,0,0,0.30);
+    }
+
+    .contact-banner p {
+        margin-top: 14px;
+    }
+
+    .content {
+        margin-left: 260px;
+        padding: calc(30vh + 40px) 50px 50px;
+        width: calc(100vw - 260px);
+        max-width: none;
+        box-sizing: border-box;
+        transition: margin-left 0.3s ease, width 0.3s ease;
+    }
+
+    .content.collapsed {
+        margin-left: 90px;
+        width: calc(100vw - 90px);
+    }
+
+    .sidebar.collapsed {
+        width: 90px;
+        padding: 20px 15px;
+    }
+
+    .sidebar.collapsed .menu,
+    .sidebar.collapsed .brand-subtitle,
+    .sidebar.collapsed .sidebar-footer,
+    .sidebar.collapsed .brand-text,
+    .sidebar.collapsed .search-box {
+        display: none;
+    }
+
+    .sidebar.collapsed h1 {
+        font-size: 14px;
+        word-break: break-word;
+    }
+
+    h2 {
+        font-size: 32px;
+        margin-top: 40px;
+    }
+
+    h3 {
+        font-size: 22px;
+        margin-top: 30px;
+    }
+
+    .section {
+        margin-bottom: 50px;
+    }
+
+    .page[data-page="accueil"] {
+        background: #fff;
+        border-radius: 28px;
+        padding: 40px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+        margin-bottom: 40px;
+    }
+
+    .home-intro-card {
+        background: #0111FF;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 28px;
+        padding: 34px 36px;
+        box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12);
+        margin-bottom: 32px;
+        color: #fff;
+    }
+
+    .home-intro-card {
+        text-align: center;
+    }
+
+    .home-intro-card h2 {
+        margin-top: 0;
+        margin-bottom: 18px;
+    }
+
+    .home-intro-card p {
+        margin: 0 auto;
+        color: #f5f0f0;
+        line-height: 1.85;
+        font-size: 16px;
+        max-width: 760px;
+    }
+
+    .page[hidden] {
+        display: none;
+    }
+
+    .btn {
+        display: inline-block;
+        padding: 12px 22px;
+        background: #111;
+        color: #fff;
+        text-decoration: none;
+        margin-right: 10px;
+        border-radius: 4px;
+        font-size: 15px;
+    }
+
+    .home-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 28px;
+        margin-top: 40px;
+    }
+
+    .page[data-page="accueil"] > p {
+        max-width: 100%;
+    }
+
+    .home-card {
+        background: #0111FF;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 28px;
+        padding: 30px;
+        box-shadow: 0 18px 36px rgba(0, 0, 0, 0.12);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        min-height: 220px;
+        color: #fff;
+    }
+
+    .home-card h3 {
+        margin: 0 0 16px;
+        font-size: 20px;
+        line-height: 1.3;
+    }
+
+    .home-card p {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.92);
+        line-height: 1.7;
+        font-size: 15px;
+    }
+
+    .about-cv { max-width: 1120px; margin: 0 auto 50px; color: #152235; }
+    .cv-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); gap: 28px; padding: 42px; color: #fff; background: linear-gradient(135deg, #0111ff, #143770); border-radius: 28px; box-shadow: 0 18px 36px rgba(0,17,255,.2); }
+    .cv-eyebrow { margin: 0 0 12px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.78); }
+    .cv-hero h2 { margin: 0; font-size: clamp(34px, 5vw, 56px); line-height: 1.05; }
+    .cv-title { margin: 16px 0 0; font-size: 19px; font-weight: 600; }
+    .cv-summary { align-self: center; margin: 0; padding: 22px; line-height: 1.75; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); border-radius: 18px; }
+    .cv-section { margin-top: 26px; padding: 30px; background: #fff; border: 1px solid rgba(1,17,255,.1); border-radius: 22px; box-shadow: 0 12px 28px rgba(16,34,53,.07); }
+    .cv-section h3 { margin: 0 0 20px; color: #0111ff; font-size: 22px; }
+    .cv-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 30px; }
+    .cv-skills h4 { margin: 0 0 9px; font-size: 16px; }
+    .cv-skills p { margin: 0; line-height: 1.7; color: #4b5a6b; }
+    .cv-timeline { display: grid; gap: 22px; }
+    .cv-job { padding-left: 20px; border-left: 3px solid #0111ff; }
+    .cv-job h4 { margin: 0; font-size: 18px; }
+    .cv-job .cv-meta { margin: 6px 0 10px; color: #52657b; font-weight: 600; }
+    .cv-job ul, .cv-education { margin: 0; padding-left: 20px; color: #4b5a6b; line-height: 1.75; }
+    @media (max-width: 760px) { .cv-hero, .cv-skills { grid-template-columns: 1fr; } .cv-hero, .cv-section { padding: 26px; } }
+
+    .hero {
+        display: grid;
+        grid-template-columns: minmax(300px, 1.1fr) minmax(280px, 0.9fr);
+        gap: 30px;
+        align-items: center;
+        margin-top: 20px;
+        padding: 40px 0;
+        border-bottom: 1px solid rgba(0,0,0,.08);
+    }
+
+    .hero-media {
+        display: flex;
+        justify-content: center;
+    }
+
+    .hero-card {
+        width: 100%;
+        max-width: 620px;
+        border-radius: 28px;
+        background: rgba(255,255,255,0.96);
+        box-shadow: 0 24px 50px rgba(0,0,0,0.12);
+        border: 1px solid rgba(0,0,0,0.06);
+        overflow: hidden;
+        position: relative;
+    }
+
+    .hero-card::before {
+        content: '';
+        display: block;
+        padding-top: 56.25%;
+        background: linear-gradient(180deg, #10203f 0%, #1e426d 100%);
+    }
+
+    .hero-card-inner {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 0;
+    }
+
+    .hero-card-top {
+        padding: 22px 24px;
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: center;
+        color: #fff;
+        background: rgba(17,17,17,0.16);
+        backdrop-filter: blur(6px);
+    }
+
+    .hero-card-top div {
+        min-width: 0;
+    }
+
+    .hero-card-title {
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        opacity: .85;
+        margin: 0;
+    }
+
+    .hero-card-tag {
+        font-size: 13px;
+        opacity: .8;
+    }
+
+    .hero-card-screen {
+        padding: 24px;
+        display: grid;
+        gap: 16px;
+        color: #fff;
+    }
+
+    .hero-card-screen p {
+        margin: 0;
+    }
+
+    .hero-card-panel {
+        background: rgba(255,255,255,0.09);
+        border: 1px solid rgba(255,255,255,0.16);
+        border-radius: 18px;
+        padding: 18px;
+        min-height: 160px;
+        display: grid;
+        gap: 12px;
+    }
+
+    .hero-card-panel span {
+        display: inline-block;
+        width: 32px;
+        height: 32px;
+        border-radius: 12px;
+        background: rgba(255,255,255,0.24);
+    }
+
+    .hero-text {
+        display: grid;
+        gap: 18px;
+    }
+
+    .hero-subtitle {
+        text-transform: uppercase;
+        font-size: 13px;
+        letter-spacing: 1px;
+        color: #111;
+        opacity: .7;
+        margin: 0;
+    }
+
+    .hero-title {
+        font-size: clamp(34px, 4vw, 52px);
+        margin: 0;
+        line-height: 1.05;
+        max-width: 12ch;
+    }
+
+    .hero-copy {
+        font-size: 17px;
+        line-height: 1.85;
+        max-width: 38rem;
+        color: #333;
+        margin: 0;
+    }
+
+    .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        margin-top: 36px;
+    }
+
+    .feature-list {
+        display: grid;
+        gap: 12px;
+    }
+
+    .feature-item {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .feature-item::before {
+        content: '›';
+        color: #0b3e96;
+        font-weight: 700;
+        margin-top: 2px;
+    }
+
+    .feature-item span {
+        color: #333;
+        font-size: 15px;
+        line-height: 1.65;
+    }
+
+    .hero-divider {
+        height: 4px;
+        width: 100%;
+        max-width: 780px;
+        background: linear-gradient(90deg, #0b3e96, transparent);
+        margin: 32px 0 0;
+        border-radius: 999px;
+        opacity: .75;
+    }
+
+    .expertise-block {
+        margin-top: 20px;
+        padding-left: 10px;
+        border-left: 3px solid #111;
+    }
+
+    .contact-layout {
+        display: block;
+        width: 100%;
+        margin-top: 20px;
+    }
+
+    .contact-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 100%;
+    }
+
+    .map-wrapper {
+        position: relative;
+        margin-top: 25px;
+    }
+
+    .map-frame {
+        width: 100%;
+        max-width: 100%;
+        height: 420px;
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+        margin-bottom: 0;
+        display: block;
+        pointer-events: none;
+    }
+
+    .map-overlay {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        max-width: 300px;
+        padding: 13px;
+        background: rgba(255, 255, 255, 0.96);
+        border-radius: 16px;
+        box-shadow: 0 14px 28px rgba(0, 0, 0, 0.14);
+        backdrop-filter: blur(8px);
+    }
+
+    .map-overlay h2 {
+        margin: 0 0 10px;
+        font-size: 24px;
+        line-height: 1.15;
+        letter-spacing: 0.02em;
+    }
+
+    .map-overlay p {
+        margin: 0 0 12px;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #222;
+    }
+
+    .map-action {
+        display: inline-block;
+        margin: 0;
+        text-decoration: none;
+        background: #0111FF;
+        color: #fff;
+        padding: 12px 18px;
+        border-radius: 999px;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .contact-form {
+        display: grid;
+        gap: 12px;
+        width: 100%;
+        background: #f5f5f7;
+        border: 1px solid #0111FF;
+        border-radius: 12px;
+        padding: 18px;
+        box-sizing: border-box;
+    }
+
+    .contact-card {
+        border: 1px solid #ddd;
+        border-radius: 20px;
+        padding: 18px;
+        background: #0111FF;
+        box-shadow: 0 14px 34px rgba(15, 46, 91, 0.08);
+        display: grid;
+        gap: 14px;
+    }
+
+    .contact-info-item {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .contact-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 16px;
+        background: #0b3e96;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 10px 24px rgba(11, 62, 150, 0.14);
+    }
+
+    .contact-icon svg {
+        width: 20px;
+        height: 20px;
+        fill: #fff;
+    }
+
+    .contact-info-item h3 {
+        margin: 0;
+        font-size: 14px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #faf6f6;
+    }
+
+    .contact-info-item p {
+        margin: 6px 0 0;
+        color: #f8f6f6;
+        font-size: 14px;
+        line-height: 1.7;
+    }
+
+    .contact-form input,
+    .contact-form textarea {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font: inherit;
+        box-sizing: border-box;
+    }
+
+    .contact-form textarea {
+        min-height: 130px;
+        resize: vertical;
+    }
+
+    .contact-form button {
+        background: #0111FF;
+        color: #fff;
+        border: none;
+        padding: 12px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    .contact-form button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    .form-status {
+        font-size: 14px;
+        min-height: 24px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: #f3f3f3;
+        color: #444;
+    }
+
+    .form-status.loading {
+        background: #eef4ff;
+        border-color: #c7d9ff;
+        color: #234a9f;
+    }
+
+    .form-status.success {
+        background: #eaf7ea;
+        border-color: #b6e3b9;
+        color: #2a6b33;
+    }
+
+    .form-status.error {
+        background: #fdeaea;
+        border-color: #f2b7b7;
+        color: #a13232;
+    }
+
+    .captcha-box {
+        display: grid;
+        gap: 8px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 10px 12px;
+        background: #f8f8f8;
+    }
+
+    .captcha-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .captcha-row input {
+        width: 100px;
+        padding: 9px 10px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+    }
+
+    footer {
+        margin-top: 80px;
+        font-size: 14px;
+        opacity: 0.7;
+    }
+
+    .site-footer {
+        margin-top: 80px;
+        padding: 40px 0 20px;
+        /* Ligne plus visible et plus épaisse entre le contenu et le footer */
+        border-top: 1px solid #0111FF;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 32px;
+        color: #333;
+        text-align: center;
+        align-items: start;
+    }
+
+    .footer-item {
+        display: grid;
+        gap: 12px;
+        align-items: center;
+    }
+
+    .footer-item h4 {
+        margin: 0;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #111;
+    }
+
+    .footer-item p {
+        margin: 0;
+        line-height: 1.75;
+        color: #555;
+        font-size: 13px;
+    }
+
+    .footer-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #ffffff;
+        border: 1px solid #cdd8eb;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 18px rgba(15, 46, 91, 0.08);
+    }
+
+    .footer-icon svg {
+        width: 24px;
+        height: 24px;
+        fill: #0111FF;
+    }
+
+    .footer-bottom {
+        grid-column: 1 / -1;
+        padding-top: 20px;
+        /* Accent subtil supplémentaire pour la séparation interne */
+        border-top: 2px solid rgba(11,62,150,0.08);
+        font-size: 12px;
+        color: #0111FF;
+    }
+
+     /* --- AJOUTER TON CSS CV ICI, À LA FIN --- */
+    .about-two-columns {
+    display: grid !important;
+    grid-template-columns: 300px 1fr !important; /* photo à gauche, texte à droite */
+    gap: 40px !important;
+    align-items: start !important;
+}
+
+.about-left {
+    display: flex !important;
+    justify-content: center !important;
+}
+
+.about-photo {
+    width: 260px;
+    height: 320px;
+    object-fit: cover;
+    border-radius: 18px;
+    background: #ddd;
+}
+
+.about-right {
+    text-align: justify; /* texte bien justifié */
+}
+        /* à propos */
+
+.profile-wrapper {
+    display: grid !important;
+    grid-template-columns: 320px 1fr !important;
+    gap: 40px;
+    align-items: start;
+    margin-top: 20px;
+}
+
+.profile-photo {
+    text-align: center;
+}
+
+.profile-img {
+    width: 300px;
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.profile-name {
+    margin-top: 18px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #111;
+}
+
+.profile-title {
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #0111FF;
+}
+
+.profile-text {
+    text-align: justify;
+    font-size: 16px;
+    line-height: 1.75;
+}
+
+    /* Formation */
+.training-block {
+    background: #fff;
+    border: 1px solid #0111FF;
+    border-radius: 24px;
+    padding: 32px;
+    margin-bottom: 40px;
+    box-shadow: 0 16px 32px #0111FF;
+}
+
+.training-block h3 {
+    margin-top: 0;
+    font-size: 24px;
+    color: #0111FF;
+}
+
+.training-intro,
+.training-outro {
+    font-size: 16px;
+    line-height: 1.75;
+    text-align: justify;
+    margin-bottom: 18px;
+}
+
+.training-list {
+    margin: 0 0 20px 0;
+    padding-left: 20px;
+}
+
+.training-list li {
+    margin-bottom: 10px;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+     /* block automatisation */
+
+.training-block {
+    background: #0111FF;
+    border: 1px solid rgba(1,17,255,0.12);
+    border-radius: 24px;
+    padding: 20px;
+    margin-bottom: 40px;
+    box-shadow: 0 16px 32px rgba(0,0,0,0.06);
+    color:#fff;
+}
+
+.training-block h3 {
+    margin-top: 0;
+    font-size: 24px;
+    color:#fff;
+}
+
+.training-intro,
+.training-outro {
+    font-size: 16px;
+    line-height: 1.75;
+    text-align: justify;
+    margin-bottom: 18px;
+    color: rgba(255,255,255,0.92);
+}
+
+.training-list {
+    margin: 0 0 20px 0;
+    padding-left: 20px;
+    color: rgba(255,255,255,0.92);
+}
+
+.training-list li {
+    margin-bottom: 10px;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+
+</style>
+</head>
+<body>
+
+<div class="hero-banner"></div>
+<!-- Logo retiré (pas de fichier logo.png présent) -->
+<div class="contact-banner" id="contactBanner">
+    <h1>Contactez l’équipe d’experts de Méridien Géomatique dès maintenant!</h1>
+    <p>Il nous fera plaisir de répondre à vos questions.</p>
+</div>
+
+<!-- Barre latérale -->
+<div class="sidebar" id="sidebar">
+    <div>
+        <div class="sidebar-top">
+            <button class="toggle-sidebar" id="toggleSidebar" type="button" aria-label="Afficher ou masquer le menu">‹</button>
+        </div>
+        <h1 class="brand-text">Méridien Géomatique</h1>
+
+        <!-- Recherche sous le titre -->
+        <input class="search-box" type="text" placeholder="Rechercher un lieu ou une couche...">
+
+        <div class="menu">
+            <a href="#" data-page="accueil">Accueil</a>
+            <a href="#" data-page="À propos">À propos</a>
+            <a href="#" data-page="realisations">Réalisations</a>
+            <a href="#" data-page="formations">Formations</a>
+            <a href="#" data-page="contact">Nous contacter</a>
+        </div>
+    </div>
+
+    <div class="sidebar-footer">© 2026 MÉRIDIEN GÉOMATIQUE</div>
+</div>
+
+<!-- Contenu -->
+<div class="content" id="content">
+
+    <div class="section page" data-page="accueil">
+        <div class="home-intro-card">
+            <h2>Services géomatiques</h2>
+            <p>On transforme vos données du territoire en décisions.<br>
+            Télédétection, cartographie thématique, analyse fonctionnelle, analyse spatiale au service des municipalités, organismes publics et entreprises.  
+            On vous accompagne aussi avec des formations SIG sur mesure.</p>
+        </div>
+
+        <div class="home-cards">
+            <div class="home-card">
+                <h3>Planification territoriale</h3>
+                <p>Rendre le territoire lisible pour mieux décider.<br> 
+                    Nous accompagnons les municipalités et organisations dans la compréhension de leur territoire : diagnostic, enjeux, contraintes, scénarios d’aménagement. Nos analyses combinent données géographiques, réglementations et dynamiques locales pour soutenir des décisions éclairées et durables.Ce que nous apportons: Portraits terri toriaux clairs et exploitables, scénarios d’évolution basés sur des données réelles, cartes d’aide à la décision pour élus et gestionnaires, intégration des contraintes réglementaires et environnementales.</p>
+            </div>
+            <div class="home-card">
+                <h3>Analyse spatiale</h3>
+                <p>Transformer vos données en réponses concrètes.  
+                    Nous croisons vos données géographiques pour révéler des tendances, des risques, des opportunités et des relations invisibles à l’œil nu. L’analyse spatiale permet de répondre à des questions d’aménagement, de mobilité, de gestion des infrastructures ou de planification stratégique (Analyse de proximité et accessibilité,modélisation des risques, optimisation de réseau(inondation, chaleur, bruit), études démographiques et socio-teriitoriales).
+                </p>
+            </div>
+            <div class="home-card">
+                <h3>Télédétection</h3>
+                <p>Observer le territoire sans y être.  
+                Grâce aux images satellites, aériennes et drones, nous détectons les changements, suivons l’évolution du couvert végétal, identifions des anomalies et produisons des indicateurs fiables pour la gestion du territoire.Classification d’occupation du sol, détection de changements temporels, Indices de végétation (NDVI, EVI…), Analyse multispectrale et radar.</p>
+            </div>
+            <div class="home-card">
+                <h3>Analyse fonctionnelle</h3>
+                <p>Relier les besoins des utilisateurs aux solutions SIG.  
+                Nous jouons le rôle de pont entre les équipes métiers et les équipes TI. L’analyse fonctionnelle permet de définir clairement les besoins, les processus, les contraintes et les livrables pour garantir des solutions géospatiales adaptées et pérennes.Ce que nous faisons: Recueil et formalisation des besoins, rédaction de spécifications fonctionnelles, conception de processus géomatiques, validation, tests et accompagnement à la mise en production. </p>
+            </div>
+            <div class="home-card">
+                <h3>Formation SIG</h3>
+                <p>Rendre vos équipes autonomes sur l’ensemble de l’écosystème géospatial.
+                Nos formations couvrent les outils SIG modernes, de la cartographie de base jusqu’à l’administration de plateformes ArcGIS Enterprise,Geoserver,l'automatisation de workflow géomatique avec Python/FME, la production de services web et la gestion de bases de données spatiales. Chaque session est adaptée à vos données, vos processus et votre niveau technique.
+                </p>
+            </div>
+            <div class="home-card">
+                <h3>Support technique</h3>
+                <p>Un accompagnement fiable et accessible.  
+                Nous assurons un soutien technique pour vos projets SIG, vos bases de données, vos outils de télédétection ou vos applications cartographiques. Que ce soit pour résoudre un problème, optimiser un workflow ou améliorer vos données, nous sommes là. Dépannage SIG (QGIS, ArcGIS, FME), optimisation de bases géospatiales, mise en place de bonnes pratiques, assistance à la production cartographique.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="section page" data-page="À propos" hidden>
+        <div class="profile-wrapper">
+
+        <div class="profile-photo">
+            <img src="https://media.licdn.com/dms/image/v2/D5603AQGvNSkZta1XFg/profile-displayphoto-scale_400_400/B56ZxvXICRKgAg-/0/1771394861637?e=1786579200&v=beta&t=k58kAiQ_uNwUrNCcMMKbzEBFzqKqHbzz7hPSI-aM3h0"
+                 alt="Photo de Mame Gora Faye"
+                 class="profile-img">
+            <h3>Mame Gora Faye</h3>
+            <p class="profile-titre">Développeur SIG & télédétection</p>
+     
+        </div>
+
+        <div class="profile-text">
+            
+            <p>
+                Spécialiste en SIG et télédétection, Mame Gora Faye accompagne les organisations 
+                dans la compréhension, la structuration et l’analyse de leurs données géospatiales. 
+                Il conçoit des solutions robustes pour la cartographie thématique, l’analyse spatiale 
+                et la gestion de bases de données, tout en intégrant les meilleures pratiques du web 
+                mapping moderne.
+            </p>
+
+            <p>
+                Il possède une expertise solide en imagerie satellite et drone, en automatisation 
+                de workflows géospatiaux (Python, FME) et en publication de services OGC. Son travail 
+                couvre autant la modélisation de données que la mise en place d’outils d’aide à la 
+                décision, avec une documentation claire et un accompagnement adapté aux équipes.
+            </p>
+
+            <p>
+                Son parcours l’a amené à contribuer à des projets à forte valeur opérationnelle : 
+                gestion de géodatabases complexes, production de cartes pour le suivi des populations 
+                et des territoires, développement d’applications web‑SIG, optimisation de données 
+                immobilières fédérales, ainsi que l’administration de plateformes géospatiales 
+                telles qu’ArcGIS Online ou Geoserver.
+            </p>
+        </div>
+
+    </div>
+    </div>
+
+    <div class="section page" data-page="realisations" hidden>
+
+        <p>Les projets récents montrent une approche concrète : cartographie de suivi, diagnostics territoriaux et analyses d'aménagement.</p>
+        <div class="expertise-block">
+            <h3>Cartographie municipalité</h3>
+            <p>Supports visuels intégrés aux processus de décision des élus et des services territoriaux.</p>
+        </div>
+        <div class="expertise-block">
+            <h3>Veille géospatiale</h3>
+            <p>Analyse d'occupation du sol et de l'évolution du paysage à partir d'images et de bases de données.</p>
+        </div>
+    </div>
+
+    <div class="section page" data-page="formations" hidden>
+    <div class="section page" data-page="formations" hidden>
+
+    <h2>Formations</h2>
+
+    <!-- Bloc ArcGIS Pro -->
+    <div class="training-block">
+        <h3>ArcGIS Pro – Optimisez vos analyses géospatiales</h3>
+        <p class="training-intro">
+            Plongez dans l’univers d’ArcGIS Pro avec une formation pratique axée sur :
+        </p>
+
+        <ul class="training-list">
+            <li>La maîtrise de l’interface et des outils de navigation.</li>
+            <li>La gestion des données vectorielles et raster pour une analyse complète.</li>
+            <li>La mise en page cartographique professionnelle pour des résultats visuels percutants.</li>
+            <li>La mise à jour et l’intégrité des données pour des projets fiables.</li>
+            <li>L’automatisation des traitements via le géotraitement, ModelBuilder et une introduction à Python.</li>
+        </ul>
+
+        <p class="training-outro">
+            À travers des exercices guidés et des jeux de données divers, développez des workflows reproductibles,
+            adaptés aux besoins professionnels ou de recherche.
+        </p>
+    </div>
+
+    <!-- Bloc QGIS -->
+    <div class="training-block">
+        <h3>QGIS – Maîtrisez les bases de la géomatique</h3>
+        <p class="training-intro">
+            Découvrez notre formation QGIS et développez vos compétences en gestion de données géospatiales. Vous apprendrez à :
+        </p>
+
+        <ul class="training-list">
+            <li>Numériser des géométries avec précision pour créer et modifier des données vectorielles.</li>
+            <li>Gérer les tables attributaires de manière efficace.</li>
+            <li>Créer des cartes professionnelles avec les composeurs d’impression.</li>
+            <li>Réaliser des géotraitements de base (buffers, intersections, etc.).</li>
+            <li>Utiliser des données externes (WMS, WFS, etc.) pour enrichir vos projets.</li>
+        </ul>
+
+        <p class="training-outro">
+            Que vous soyez débutant ou utilisateur intermédiaire, cette formation vous donnera les outils pour exploiter pleinement QGIS dans vos projets géomatiques.
+        </p>
+    </div>
+
+    <!-- Bloc Python / Automatisation -->
+<div class="training-block">
+    <h3>Automatisation des workflows géomatiques avec Python</h3>
+    <p class="training-intro">
+        Une formation avancée pour automatiser vos processus géospatiaux et optimiser vos analyses grâce à Python et ses bibliothèques spécialisées :
+    </p>
+
+    <ul class="training-list">
+        <li>Manipulation de données vectorielles avec <strong>Pandas</strong> et <strong>GeoPandas</strong>.</li>
+        <li>Traitement raster performant avec <strong>Rasterio</strong>.</li>
+        <li>Intégration de données tabulaires et jointures géospatiales.</li>
+        <li>Collecte automatique de données via des <strong>API</strong> (REST, JSON, services web).</li>
+        <li>Automatisation de workflows géospatiaux (batch processing, scripts modulaires).</li>
+        <li>Génération de rapports automatisés (cartes, tableaux, indicateurs).</li>
+    </ul>
+
+    <p class="training-outro">
+        Cette formation vous permettra de structurer des pipelines géospatiaux robustes, reproductibles et adaptés aux environnements professionnels exigeants.
+    </p>
+</div>
+</div>
+</div>
+
+    <div class="section page" data-page="contact" hidden>
+        <div class="map-wrapper">
+            <div class="map-overlay">
+                <h2>Nous joindre</h2>
+                <p>1285 Rue Décarie, Montréal, QC</p>
+                <a class="map-action" href="https://www.google.com/maps/search/?api=1&query=1285+Rue+Décarie+Montréal+QC" target="_blank" rel="noopener noreferrer">Adresse</a>
+            </div>
+            <iframe
+                class="map-frame"
+                loading="lazy"
+                src="https://www.openstreetmap.org/export/embed.html?bbox=-73.6900%2C45.5155%2C-73.6830%2C45.5179&layer=mapnik&marker=45.5167225%2C-73.6860595#map=15/45.5167/-73.6861"
+                title="Carte OpenStreetMap - 1285 Rue Décarie, Montréal"
+                referrerpolicy="no-referrer-when-downgrade">
+            </iframe>
+        </div>
+
+        <div class="contact-layout">
+            <form id="contactForm" class="contact-form">
+                <input name="fullName" type="text" placeholder="Nom complet" aria-label="Nom complet" required>
+                <input name="email" type="email" placeholder="Courriel" aria-label="Courriel" required>
+                <input name="phone" type="tel" placeholder="Téléphone" aria-label="Téléphone">
+                <textarea name="message" placeholder="Votre message" aria-label="Votre message" required></textarea>
+                <div class="captcha-box">
+                    <span>Vérification de sécurité : <strong id="captchaQuestion">5 + 3 = ?</strong></span>
+                    <div class="captcha-row">
+                        <input id="captchaAnswer" type="number" placeholder="Réponse" aria-label="Réponse du captcha" required>
+                    </div>
+                </div>
+                <button id="contactSubmit" type="submit" disabled>Envoyer</button>
+                <div id="formStatus" class="form-status" aria-live="polite"></div>
+            </form>
+<!-- ****************************************** -->
+            <!-- <div class="contact-card">
+                <div class="contact-info-item">
+                    <div class="contact-icon">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 01.94-.27c1.04.28 2.16.43 3.31.43a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.15.14 2.27.43 3.31a1 1 0 01-.27.94l-2.2 2.2z"/></svg>
+                    </div>
+                    <div>
+                        <h3>Téléphone sans frais</h3>
+                        <p>1-833-GEO-MUNI<br>(1-833-436-6864)</p>
+                    </div>
+                </div>
+                <div class="contact-info-item">
+                    <div class="contact-icon">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>
+                    </div>
+                    <div>
+                        <h3>Adresse</h3>
+                        <p>1191 Rue de Courchevel<br>Bureau 102<br>Lévis, QC<br>G6W 0N9</p>
+                    </div>
+                </div>
+                <div class="contact-info-item">
+                    <div class="contact-icon">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v.01L12 13 20 6.01V6H4Zm16 12V8.5l-8 5-8-5V18h16Z"/></svg>
+                    </div>
+                    <div>
+                        <h3>Courriel</h3>
+                        <p>info@geocentralis.com</p>
+                    </div>
+                </div>
+            </div> -->
+<!-- ****************************************** -->
+        </div>
+    </div>
+
+    <footer class="site-footer">
+        <div class="footer-item">
+            <div class="footer-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 01.94-.27c1.04.28 2.16.43 3.31.43a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.15.14 2.27.43 3.31a1 1 0 01-.27.94l-2.2 2.2z"/></svg>
+            </div>
+            <h4>Téléphone sans frais</h4>
+            <p>1-438-226-9488<br>(1-438-226-9488)</p>
+        </div>
+        <div class="footer-item">
+            <div class="footer-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>
+            </div>
+            <h4>Adresse</h4>
+            <p>1285 Rue Décarie<br>Bureau 102<br>Montréal, QC<br>H4L 3N2</p>
+        </div>
+        <div class="footer-item">
+            <div class="footer-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1.4 15.6c-1.3.6-2.7.2-3.4-.4-.1-.1-.1-.3 0-.4l.6-.5c.1-.1.3-.1.4 0 .4.3 1 .5 1.8.1 1.1-.6 1.4-2 1.4-2.9 0-.9-.3-1.5-.6-1.9-.4-.4-.8-.8-1.7-.8-1.1 0-1.8.7-1.8 1.9 0 1 .6 1.7 1.4 1.7.4 0 .8-.3.8-.6 0-.3-.2-.6-.7-.6-.2 0-.3 0-.5.1l-.3 0a.3.3 0 01-.2-.3c.1-.4.3-1.1 1.3-1.1.8 0 1.6.4 2 .8.4.4.5 1.1.5 1.8 0 1.3-.6 2.9-2 3.5z"/></svg>
+            </div>
+            <h4>Courriel</h4>
+            <p>saliou.mbaye08082022
+                @gmail.com</p>
+        </div>
+        <div class="footer-bottom">
+            © 2026 Meridien Géomatique - Tous droits réservés. Site réalisé par Mame Gora - Politique de confidentialité - Conditions d'utilisation.
+        </div>
+    </footer>
+
+</div>
+
+<script>
+    const menuLinks = document.querySelectorAll('.menu a');
+    const pages = document.querySelectorAll('.page');
+    const sidebar = document.getElementById('sidebar');
+    const content = document.getElementById('content');
+    const toggleSidebar = document.getElementById('toggleSidebar');
+    const contactForm = document.getElementById('contactForm');
+    const captchaQuestion = document.getElementById('captchaQuestion');
+    const captchaAnswer = document.getElementById('captchaAnswer');
+    const contactSubmit = document.getElementById('contactSubmit');
+    const formStatus = document.getElementById('formStatus');
+    const contactBanner = document.getElementById('contactBanner');
+
+    const captchaValue = {
+        a: 5,
+        b: 3,
+        answer: 8
+    };
+
+    function showPage(pageName) {
+        pages.forEach(page => {
+            const isActive = page.dataset.page === pageName;
+            page.hidden = !isActive;
+
+            if (isActive) {
+                // reset scroll to top when showing a page
+                try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch(e) { window.scrollTo(0,0); }
+
+                // reset forms inside the page (clears inputs, status messages)
+                page.querySelectorAll('form').forEach(f => {
+                    try { f.reset(); } catch(e) {}
+                    const status = f.querySelector('.form-status');
+                    if (status) status.textContent = '';
+                    const submit = f.querySelector('button[type="submit"], input[type="submit"]');
+                    if (submit) submit.disabled = true;
+                });
+
+                // reload any iframe embeds (maps) to reset their internal state
+                page.querySelectorAll('iframe').forEach(iframe => {
+                    const src = iframe.getAttribute('src');
+                    if (src) iframe.setAttribute('src', src);
+                });
+
+                // focus first input for accessibility
+                const firstFocusable = page.querySelector('input, textarea, select, button, a');
+                if (firstFocusable && typeof firstFocusable.focus === 'function') firstFocusable.focus();
+            }
+        });
+
+        if (contactBanner) {
+            const isContact = pageName === 'contact';
+            contactBanner.classList.toggle('active', isContact);
+        }
+    }
+
+    function toggleMenuCollapse() {
+        const isCollapsed = sidebar.classList.toggle('collapsed');
+        content.classList.toggle('collapsed', isCollapsed);
+        toggleSidebar.textContent = isCollapsed ? '›' : '‹';
+        toggleSidebar.setAttribute('aria-label', isCollapsed ? 'Afficher le menu' : 'Masquer le menu');
+    }
+
+    menuLinks.forEach(link => {
+        link.addEventListener('click', (event) => {
+            event.preventDefault();
+            showPage(link.dataset.page);
+        });
+    });
+
+    if (captchaQuestion && captchaAnswer && contactSubmit) {
+        contactSubmit.disabled = true;
+        captchaQuestion.textContent = `${captchaValue.a} + ${captchaValue.b} = ?`;
+
+        captchaAnswer.addEventListener('input', () => {
+            const userAnswer = Number(captchaAnswer.value);
+            contactSubmit.disabled = userAnswer !== captchaValue.answer;
+        });
+    }
+
+    if (contactForm && formStatus) {
+        contactForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const formData = new FormData(contactForm);
+            const payload = {
+                fullName: formData.get('fullName'),
+                email: formData.get('email'),
+                phone: formData.get('phone'),
+                message: formData.get('message'),
+                captchaAnswer: Number(captchaAnswer.value)
+            };
+
+            formStatus.className = 'form-status loading';
+            formStatus.textContent = 'Envoi en cours...';
+
+            try {
+                const response = await fetch('/api/contact', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    formStatus.className = 'form-status success';
+                    formStatus.textContent = result.message || 'Votre message a bien été envoyé.';
+                    contactForm.reset();
+                    contactSubmit.disabled = true;
+                } else {
+                    formStatus.className = 'form-status error';
+                    formStatus.textContent = result.message || result.title || 'Erreur lors de l\'envoi.';
+                }
+            } catch (error) {
+                formStatus.className = 'form-status error';
+                formStatus.textContent = 'Impossible de joindre l\'API. Vérifiez que le backend ASP.NET est démarré sur le port 5050.';
+            }
+        });
+    }
+
+    toggleSidebar.addEventListener('click', toggleMenuCollapse);
+
+    showPage('accueil');
+</script>
+
+</body>
+</html>
